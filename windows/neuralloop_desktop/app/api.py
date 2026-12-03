@@ -239,7 +239,11 @@ class Api:
 
     def set_quiz(self, book_id: str, n: int, i: int, results: list) -> dict | None:
         session = self._session(book_id)
-        return session.set_quiz(int(n), int(i), list(results)) if session else None
+        if not session:
+            return None
+        result = session.set_quiz(int(n), int(i), list(results))
+        self._library.studied()
+        return result
 
     def check_recall(self, book_id: str, n: int, index: int, answer: str) -> dict:
         session = self._session(book_id)
@@ -258,6 +262,7 @@ class Api:
         session = self._session(book_id)
         if session:
             session.place_on_map(placed or {}, seen or [])
+            self._library.studied()
 
     def due_cards(self, book_id: str, n: int | None = None) -> list:
         session = self._session(book_id)
@@ -270,7 +275,11 @@ class Api:
 
     def review(self, book_id: str, card_id: str, rating: str) -> dict | None:
         session = self._session(book_id)
-        return session.review(str(card_id), str(rating)) if session else None
+        if not session:
+            return None
+        result = session.review(str(card_id), str(rating))
+        self._library.studied()
+        return result
 
     def record_play(
         self,
@@ -451,6 +460,38 @@ class Api:
     def usage(self, fresh: bool = False) -> dict | None:
         """NotebookLM's allowance for Settings → Account; `fresh` reads it now instead of the last check."""
         return self._library.refresh_usage(force=fresh)
+
+    # Settings: sync (the Google account whose Drive holds the library; it can differ from NotebookLM's).
+
+    def sync_status(self) -> dict:
+        drive = self._library.sync
+        return drive.status() if drive else {"available": False, "signedIn": False}
+
+    def sync_sign_in(self) -> dict:
+        drive = self._library.sync
+        if not drive:
+            return {"ok": False, "message": "Sync isn't running."}
+        return drive.sign_in()
+
+    def sync_cancel_sign_in(self) -> None:
+        if self._library.sync:
+            self._library.sync.cancel_sign_in()
+
+    def sync_sign_out(self) -> dict:
+        drive = self._library.sync
+        return drive.sign_out() if drive else self.sync_status()
+
+    def sync_now(self) -> dict:
+        drive = self._library.sync
+        if drive:
+            threading.Thread(target=drive.sync_now, daemon=True).start()
+        return self.sync_status()
+
+    def _progress_arrived(self) -> None:
+        """Sync brought other devices' progress: open books merge it in, and the page draws again."""
+        for session in list(self._sessions.values()):
+            session.merge_again()
+        self._emit("progress", True)
 
     # Settings: nudges.
 

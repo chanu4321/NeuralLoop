@@ -55,6 +55,13 @@ class Session:
         with self.lock:
             progress.save(self.progress, self.folder, own_log=self.own_log)
 
+    def merge_again(self) -> None:
+        """Sync brought other devices' progress: what's here is saved, then everything merged again."""
+        with self.lock:
+            self.save()
+            own, merged = progress.load_merged(self.folder)
+            self.progress, self.own_log = merged, dict(own["log"])
+
     # Steps.
 
     def complete(self, n: int, stage: str) -> bool:

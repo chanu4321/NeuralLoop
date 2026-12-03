@@ -125,6 +125,8 @@ class Library:
         # A NotebookLM allowance check and a run's start never overlap: each NotebookLM command rotates
         # Google's session cookie, and two at once can sign the saved session out.
         self._notebooklm = threading.Lock()
+        # Drive sync (app/drivesync.py), when it's running: hears about removals and study.
+        self.sync = None
 
     # The background loop.
 
@@ -506,6 +508,8 @@ class Library:
         with self.lock:
             taken = set(self.scanned) | self.state.adding | self.state.removing
             taken |= {p.name for p in paths.books().iterdir()}
+            if self.sync:  # a book removed on any device: its id is never used again
+                taken |= self.sync.removed_books
             book_id = pipeline_run.unique(pipeline_run.slug(title), taken)
             self.state.adding.add(book_id)
         folder = paths.books() / book_id
@@ -591,6 +595,12 @@ class Library:
             self.resume(book_id)
 
         threading.Thread(target=later, daemon=True).start()
+        self.studied()
+
+    def studied(self) -> None:
+        """Progress changed (a step, a card, a quiz): the other devices hear a few seconds later."""
+        if self.sync:
+            self.sync.soon()
 
     def _startable(self, book_id: str) -> bool:
         with self.lock:
@@ -731,10 +741,13 @@ class Library:
 
     # Removing books.
 
-    def remove_book(self, book_id: str) -> None:
-        """Off the shelf now; the folder goes to the Recycle Bin once any run preparing it has stopped."""
+    def remove_book(self, book_id: str, elsewhere: bool = False) -> None:
+        """Off the shelf now; the folder goes to the Recycle Bin once any run preparing it has stopped.
+        Removed here, it leaves the Drive and every other device too (`elsewhere`: it already did)."""
         if not pipeline_run.is_valid_id(book_id):
             return
+        if self.sync and not elsewhere:
+            self.sync.removed(book_id)
         folder = paths.books() / book_id
         with self.lock:
             self.state.removing.add(book_id)
@@ -763,6 +776,9 @@ class Library:
         for entry in self.entries():
             self.remove_book(entry["id"])
         self.records.remove()
+        if self.sync:  # books waiting in the Drive's inbox for this PC go too
+            self.sync.forget_inbox()
+            shutil.rmtree(paths.home() / "inbox", ignore_errors=True)
 
     def library_size(self) -> int:
         total = 0

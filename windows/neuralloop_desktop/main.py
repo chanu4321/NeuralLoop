@@ -65,6 +65,25 @@ def is_pipeline_program() -> bool:
     return bool(getattr(sys, "frozen", False)) and Path(sys.executable).stem.lower() == PIPELINE_PROGRAM
 
 
+def start_sync(library, api) -> None:
+    """Drive sync (spec 07): this PC prepares books and keeps the library in the Google account chosen in
+    Settings → Sync; books added on other devices arrive here to be prepared."""
+    from .app.drivesync import DriveSync
+
+    drive = DriveSync()
+    library.sync = drive
+
+    def arrived(book: Path, title: str | None) -> bool:
+        return library.add(str(book), title=title, wait=True)
+
+    drive.on_arrived = arrived
+    drive.on_removed_elsewhere = lambda book_id: library.remove_book(book_id, elsewhere=True)
+    drive.on_changed = library.refresh
+    drive.on_progress = api._progress_arrived
+    drive.on_status = lambda status: api._emit("sync", status)
+    drive.start()
+
+
 def run_browser() -> int:
     """Development: the app in an ordinary browser (no tray, no native dialogs), for working on the window."""
     import time
@@ -82,6 +101,7 @@ def run_browser() -> int:
     server.rpc = api
     server.start()
     library.start()
+    start_sync(library, api)
     url = f"{server.base}/ui/index.html?browser=1"
     print(f"NeuralLoop is at {url}", flush=True)
     webbrowser.open(url)
@@ -212,6 +232,8 @@ def run_app(background: bool = False) -> int:
         quitting.set()
         api._flush_all()
         library.stop()
+        if library.sync:
+            library.sync.stop()
         tray.stop()
         api.hide_big_pip()
         for window in (panel, main_window):
@@ -253,6 +275,7 @@ def run_app(background: bool = False) -> int:
         elif quiet:
             main_window.show()  # no notification area to wait in: the window is the only way in
         library.start()
+        start_sync(library, api)
 
     webview.start(
         started,

@@ -41,6 +41,8 @@ datas = [
     (str(ROOT / "licenses"), "licenses"),
 ]
 datas.append((str(ART / "espeak-ng"), "espeak-ng"))  # `python windows/build.py` puts it there
+if (ROOT / "windows" / "google-client.json").exists():  # this build's Google client for Drive sync (not in git)
+    datas.append((str(ROOT / "windows" / "google-client.json"), "."))
 datas += [(str(sound), "sounds") for sound in sorted((ROOT / "apple" / "App" / "Resources").glob("NeuralLoop-*.caf"))]
 binaries = []
 hiddenimports = [
