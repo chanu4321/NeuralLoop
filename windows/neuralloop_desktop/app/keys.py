@@ -39,8 +39,12 @@ def read(name: str) -> str:
         return ""
 
 
+# The app's own secrets, never shown in Settings → Your AI: the Google sign-in that syncs the library.
+PRIVATE_NAMES = ("GOOGLE_SYNC_TOKENS",)
+
+
 def save(name: str, value: str) -> None:
-    if name not in KEY_NAMES:
+    if name not in KEY_NAMES and name not in PRIVATE_NAMES:
         raise ValueError(f"Not a key NeuralLoop keeps: {name}")
     value = value.strip()
     with _lock:
