@@ -12,7 +12,7 @@ UNAME := $(shell uname -s)
 CLT := /Library/Developer/CommandLineTools/Library/Developer
 SWIFT_FLAGS := $(if $(findstring CommandLineTools,$(shell xcode-select -p 2>/dev/null)),-Xswiftc -F$(CLT)/Frameworks -Xlinker -F$(CLT)/Frameworks -Xlinker -rpath -Xlinker $(CLT)/Frameworks -Xlinker -rpath -Xlinker $(CLT)/usr/lib,)
 
-.PHONY: setup test test-windows check lint check-generated runtime mac package pip windows windows-dev
+.PHONY: setup test test-windows check lint check-generated runtime mac package pip windows windows-dev web web-dev
 
 setup:            ## .venv plus every dev tool (scripts/dev-requirements.txt, hash-checked) and Chromium
 	@if [ "$(PY)" = "$(VENV)/bin/python" ] && [ ! -x "$(PY)" ]; then \
@@ -39,8 +39,8 @@ test:             ## all tests: the pipeline's, and Swift on macOS (the Windows 
 	else echo "Swift tests skipped: they need macOS with Swift (CI runs them in the swift job)"; fi
 
 lint:             ## formatting and linters: Ruff over every Python folder, ShellCheck over scripts/*.sh
-	$(PY) -m ruff check pipeline scripts design windows
-	$(PY) -m ruff format --check pipeline scripts design windows
+	$(PY) -m ruff check pipeline scripts design windows web
+	$(PY) -m ruff format --check pipeline scripts design windows web
 	@if command -v shellcheck >/dev/null; then shellcheck scripts/*.sh; \
 	else echo "ShellCheck skipped: not installed (brew install shellcheck; CI runs it)"; fi
 
@@ -66,3 +66,9 @@ test-windows:     ## the Windows app's tests (needs pip install -r windows/requi
 
 windows-dev:      ## the Windows app's window in a browser, on any OS (no tray or native dialogs)
 	cd windows && $(PY) -m neuralloop_desktop --browser
+
+web:              ## the phone's web app, a static site in dist/web (needs Pillow: web/requirements.txt)
+	$(PY) web/build.py
+
+web-dev:          ## the web app on http://127.0.0.1:8770, syncing through scripts/fake_drive.py (start that first)
+	$(PY) web/build.py --fake-drive && $(PY) web/serve.py

@@ -79,7 +79,7 @@ async function boot() {
   wireWindow();
   const first = await NL.api.first_run();
   render();
-  if (!first.done) welcome();
+  if (!first.done && !NL.web) welcome();
 }
 
 async function refreshShelf() {
@@ -190,14 +190,14 @@ function renderLibrary(keepScroll = false) {
       el("p", { class: "muted", style: "max-width:520px" }, subline(s, books)),
       el("div", { class: "row", style: "margin-top:4px" },
         btn([icon("plus"), "Add a book"], () => NL.api.add_book(), "primary big"),
-        el("span", { class: "small faint" }, "or drop a PDF or EPUB anywhere here"))));
+        el("span", { class: "small faint" }, NL.web ? "Your PC prepares it the next time it's on" : "or drop a PDF or EPUB anywhere here"))));
   if (books.length) {
     hero.append(el("div", { class: "stats" },
       stat("🕒", s.weekText, "this week", "--sky"),
       stat("🃏", String(s.dueCards), s.dueCards === 1 ? "card ready" : "cards ready", "--mint"),
       stat("✅", String(s.loopsClosedThisWeek), s.loopsClosedThisWeek === 1 ? "loop closed" : "loops closed", "--accent")));
   }
-  const settingsButton = btn([icon("gear"), "Settings"], () => go({ kind: "settings", page: "account" }), "small");
+  const settingsButton = btn([icon("gear"), "Settings"], () => go({ kind: "settings", page: NL.web ? "sync" : "account" }), "small");
   inner.append(el("div", { class: "row", style: "margin-bottom:-20px" }, el("span", { class: "caps" }, "Library"), el("span", { class: "spacer" }), settingsButton), hero);
   if (!books.length) inner.append(emptyShelf());
   else {
@@ -220,6 +220,10 @@ function section(title, detail, body) {
 }
 
 function emptyShelf() {
+  if (NL.web) return el("div", { class: "card sunk col", style: "align-items:center;padding:26px 20px;gap:16px" },
+    el("h2", { class: "center" }, "Your books come from your PC."), pip("hug", 150),
+    el("p", { class: "muted center", style: "max-width:460px" }, "Sign in with the Google account your PC syncs with (Settings → Sync on the PC), and your shelf appears here. You can add a book here too: your PC prepares it."),
+    el("div", { class: "row" }, btn("Sign in with Google", () => go({ kind: "settings", page: "sync" }), "primary big"), btn("Add a book", () => NL.api.add_book(), "big")));
   const steps = el("ol", { class: "muted", style: "text-align:left;max-width:460px" },
     el("li", {}, "Drag a PDF or EPUB onto this window (or click Add a book)."),
     el("li", {}, "Pip splits it into chapters and starts preparing the first one."),
@@ -264,7 +268,7 @@ async function bookMenu(b) {
 }
 
 async function confirmRemove(id, title) {
-  const answer = await dialog(`Remove “${title}”?`, "Its chapters, podcasts, videos, and your progress go to the Recycle Bin.",
+  const answer = await dialog(`Remove “${title}”?`, NL.web ? "It leaves this phone and your other devices, with your progress in it." : "Its chapters, podcasts, videos, and your progress go to the Recycle Bin.",
     [{ label: "Keep it", value: "keep" }, { label: "Remove book", value: "remove", kind: "primary" }]);
   if (answer !== "remove") return false;
   await NL.api.remove_book(id);
@@ -387,15 +391,17 @@ const PAGES = [
 
 async function renderSettings(page) {
   const nav = el("nav", { "aria-label": "Settings pages" });
-  for (const [id, title, sub] of PAGES) {
+  // The phone's web app only studies: its one setting is the Google account that holds the library.
+  for (const [id, title, sub] of PAGES.filter(([id]) => !NL.web || id === "sync")) {
     const b = el("button", { type: "button", class: id === page ? "on" : "", "aria-current": id === page ? "page" : "" }, el("b", {}, title), el("span", {}, sub));
     b.onclick = () => go({ kind: "settings", page: id });
     nav.append(b);
   }
-  nav.append(el("p", { class: "tiny faint", style: "padding:12px" }, "Keys stay in Windows Credential Manager. Only the chapter being prepared is ever sent to an AI."));
+  nav.append(el("p", { class: "tiny faint", style: "padding:12px" }, NL.web ? "Your library stays in your own Google Drive and on this phone. Your PC prepares the books." : "Keys stay in Windows Credential Manager. Only the chapter being prepared is ever sent to an AI."));
   const content = el("div", { class: "content", id: "main" }, el("div", { class: "row" }, el("span", { class: "spinner" }), "One moment…"));
   const top = topbar("Settings", () => go({ kind: "library" }));
   app().replaceChildren(top, el("div", { class: "settings" }, nav, content));
+  if (NL.web) page = "sync";
   const body = page === "ai" ? await aiPage() : page === "voices" ? await voicesPage() : page === "nudges" ? await nudgesPage() : page === "sync" ? await syncPage() : await accountPage();
   content.replaceChildren(body);
 }
@@ -466,7 +472,9 @@ async function syncPage() {
   const body = el("div", { class: "col" });
   const devices = el("div", { class: "col", style: "gap:6px" });
   col.append(card("Google Drive",
-    el("p", { class: "small muted" }, "Your books and progress live in a hidden folder in a Google Drive, so your phone and iPad can study them too. It can be a different Google account from the one NotebookLM uses: handy when that Drive is full."),
+    el("p", { class: "small muted" }, NL.web
+      ? "Your PC keeps your books and progress in a hidden folder in a Google Drive. Sign in here with that same Google account (Settings → Sync on the PC shows which one)."
+      : "Your books and progress live in a hidden folder in a Google Drive, so your phone and iPad can study them too. It can be a different Google account from the one NotebookLM uses: handy when that Drive is full."),
     body));
   col.append(card("Your devices", devices));
   const status = el("p", { class: "small muted" }, "");
@@ -494,9 +502,12 @@ async function syncPage() {
     body.append(el("div", { class: "row wrap" }, el("span", { class: s.full ? "bad" : "ok" }, "●"), el("span", {}, `Syncing with ${who}`), el("span", { class: "spacer" }),
       btn("Sync now", () => NL.api.sync_now().then(draw), "small"),
       btn("Use another account", async () => {
-        const answer = await dialog("Sync with another Google account?", "Pip signs out of this one and asks which account to use. Your books stay on this PC and go to the new account's Drive. Your phone and iPad then sign in to the new account too.",
+        const answer = await dialog("Sync with another Google account?", NL.web
+          ? "Pip signs out of this one here. Then choose the account your PC syncs with. Your books stay on this phone until the new account's library replaces them."
+          : "Pip signs out of this one and asks which account to use. Your books stay on this PC and go to the new account's Drive. Your phone and iPad then sign in to the new account too.",
           [{ label: "Keep this one", value: "keep" }, { label: "Choose another", value: "switch", kind: "primary" }]);
         if (answer !== "switch") return;
+        if (NL.web) { draw(await NL.api.sync_sign_out()); status.textContent = "Now choose the account your PC syncs with."; return; }  // Google's window needs a fresh tap
         draw(await NL.api.sync_sign_out());
         status.textContent = "A browser window is opening. Pick the account for your library there, then come back.";
         const result = await NL.api.sync_sign_in();
@@ -505,15 +516,17 @@ async function syncPage() {
       }, "small"),
       btn("Stop syncing", async () => draw(await NL.api.sync_sign_out()), "small")));
     body.append(el("p", { class: "tiny faint" }, when), status);
+    if (s.needsTap) body.append(el("div", { class: "card sunk small" }, "Google's sign-in on this phone lasts an hour. Tap Sync now to carry on: your studying here is kept meanwhile."));
+    if (s.waiting && s.waiting.length) body.append(el("p", { class: "small muted" }, `On their way to your PC: ${s.waiting.join(", ")}.`));
     if (s.full) {
       body.append(el("div", { class: "card sunk small" }, `${s.email || "This account"}'s Google Drive is full, so Pip can't add more of your library there. Free some space in that Drive, or press Use another account and choose one with room.`));
-    } else if (s.problem) {
+    } else if (s.problem && !s.needsTap) {
       body.append(el("p", { class: "tiny faint" }, s.problem));
     }
     const list = (s.devices || []).map(d => el("div", { class: "row small" }, el("span", {}, d.kind === "web" ? "📱" : d.kind === "pad" ? "📲" : "💻"),
-      el("span", {}, d.name + (d.thisDevice ? " (this PC)" : "")), el("span", { class: "spacer" }),
+      el("span", {}, d.name + (d.thisDevice ? (NL.web ? " (here)" : " (this PC)") : "")), el("span", { class: "spacer" }),
       el("span", { class: "faint" }, d.thisDevice ? "now" : new Date(d.lastSync).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }))));
-    devices.replaceChildren(...(list.length ? list : [el("p", { class: "small muted" }, "Only this PC so far. On your phone, open NeuralLoop's web app and sign in with the same Google account.")]));
+    devices.replaceChildren(...(list.length ? list : [el("p", { class: "small muted" }, NL.web ? "Your devices show up here after the first sync." : "Only this PC so far. On your phone, open NeuralLoop's web app and sign in with the same Google account.")]));
   };
   NL.drawSync = draw;
   draw(await NL.api.sync_status());

@@ -27,6 +27,7 @@ build/
 apple/.build/
 apple/Config/Google.xcconfig
 windows/google-client.json
+web/google-client.json
 apple/NeuralLoop.xcodeproj/
 apple/build/
 dist/

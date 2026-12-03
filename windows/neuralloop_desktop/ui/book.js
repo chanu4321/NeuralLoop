@@ -66,7 +66,7 @@ const BookScreen = (() => {
     const mapBtn = btn(mapView ? "Chapters" : "🗺️ Book map", () => { mapView = !mapView; draw(); }, "small");
     mapBtn.title = "Your map of the book grows with every chapter you map";
     const extras = [mapBtn];
-    if (!data.preparing) extras.push(btn("Prepare more", async () => { await api().prepare_more(id); App.toast("Pip is preparing podcasts and videos for every chapter."); }, "small"));
+    if (!data.preparing && !NL.web) extras.push(btn("Prepare more", async () => { await api().prepare_more(id); App.toast("Pip is preparing podcasts and videos for every chapter."); }, "small"));
     extras.push(more);
     const top = App.topbar(book.title, () => App.go({ kind: "library" }), ...extras);
     const sidebar = el("nav", { class: "chapters", "aria-label": "Chapters" });
@@ -109,7 +109,7 @@ const BookScreen = (() => {
 
   async function moreMenu() {
     const problem = await api().problem(id);
-    const buttons = [{ label: "Show in folder", value: "folder" }, { label: "Remove book…", value: "remove", kind: "danger" }];
+    const buttons = [...(NL.web ? [] : [{ label: "Show in folder", value: "folder" }]), { label: "Remove book…", value: "remove", kind: "danger" }];
     if (problem) buttons.unshift({ label: "What happened with the last run?", value: "problem" });
     buttons.push({ label: "Close", value: "close", kind: "primary" });
     const answer = await App.dialog(data.book.title, "More for this book", buttons);
@@ -374,7 +374,9 @@ const BookScreen = (() => {
     if (plan.kind === "pdf") {
       const holder = el("div", { class: "reader pdf" });
       for (let i = 0; i < plan.pages; i++) {
-        const img = el("img", { class: "pdf-page", loading: "lazy", alt: `Page ${i + 1}`, src: `${NL.base}/page/${id}/${plan.file}/${i}.png` });
+        const img = el("img", { class: "pdf-page", loading: "lazy", alt: `Page ${i + 1}` });
+        // The phone's web app draws the PDF's pages itself (there's no PC beside it to draw them).
+        if (NL.drawPage) NL.drawPage(img, id, plan.file, i); else img.src = `${NL.base}/page/${id}/${plan.file}/${i}.png`;
         const wrap = el("div", { class: "page-wrap" }, img, pageMeter(`Page ${i + 1} of ${plan.pages}`));
         holder.append(wrap); pages.push(img);
       }
