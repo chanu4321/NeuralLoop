@@ -1,0 +1,516 @@
+{
+ "about": "SyncPlan.make (Swift) and core.sync.make (Python): what a device uploads, downloads, and deletes. `role` is \"mac\" for a device that prepares books (the Mac, a Windows PC) and \"pad\" for one that only studies (the iPad, the phone's web app). `modified` is the Drive's time in Unix ms. Uploads are compared in order (an inbox book's title goes first); downloads in order; deletes as a sorted list of Drive ids.",
+ "cases": [
+  {
+   "name": "a preparer uploads book files that changed, and only its own progress",
+   "device": "pc1",
+   "role": "mac",
+   "wantedMedia": [],
+   "takenInbox": [],
+   "removed": [],
+   "local": [
+    {
+     "path": "books/b1/book.json",
+     "md5": "new",
+     "size": 10
+    },
+    {
+     "path": "books/b1/chapters/01.md",
+     "md5": "same",
+     "size": 10
+    },
+    {
+     "path": "books/b1/progress/pc1.json",
+     "md5": "p1",
+     "size": 10
+    },
+    {
+     "path": "books/b1/progress/ipad1.json",
+     "md5": "x",
+     "size": 10
+    }
+   ],
+   "remote": [
+    {
+     "path": "books/b1/book.json",
+     "md5": "old",
+     "size": 10,
+     "id": "bookjson"
+    },
+    {
+     "path": "books/b1/chapters/01.md",
+     "md5": "same",
+     "size": 10,
+     "id": "id-books_b1_chapters_01_md"
+    },
+    {
+     "path": "books/b1/progress/ipad1.json",
+     "md5": "y",
+     "size": 10,
+     "id": "ipadprog"
+    }
+   ],
+   "expect": {
+    "uploads": [
+     {
+      "path": "books/b1/book.json",
+      "replacing": "bookjson"
+     },
+     {
+      "path": "books/b1/progress/pc1.json",
+      "replacing": null
+     }
+    ],
+    "downloads": [
+     "books/b1/progress/ipad1.json"
+    ],
+    "deletes": []
+   }
+  },
+  {
+   "name": "a studying device downloads books, but media only for chapters it opened",
+   "device": "web1",
+   "role": "pad",
+   "wantedMedia": [
+    "b1:2"
+   ],
+   "takenInbox": [],
+   "removed": [],
+   "local": [
+    {
+     "path": "books/b1/book.json",
+     "md5": "old",
+     "size": 10
+    },
+    {
+     "path": "books/b1/progress/web1.json",
+     "md5": "mine",
+     "size": 10
+    }
+   ],
+   "remote": [
+    {
+     "path": "books/b1/book.json",
+     "md5": "new",
+     "size": 10,
+     "id": "bj"
+    },
+    {
+     "path": "books/b1/media/01-podcast.m4a",
+     "md5": "a",
+     "size": 10,
+     "id": "m1"
+    },
+    {
+     "path": "books/b1/media/02-podcast.m4a",
+     "md5": "a",
+     "size": 10,
+     "id": "m2"
+    },
+    {
+     "path": "books/b1/chapters/02.pdf",
+     "md5": "a",
+     "size": 10,
+     "id": "c2pdf"
+    },
+    {
+     "path": "books/b1/chapters/02.md",
+     "md5": "a",
+     "size": 10,
+     "id": "c2md"
+    },
+    {
+     "path": "books/b1/progress/web1.json",
+     "md5": "mine",
+     "size": 10,
+     "id": "own"
+    },
+    {
+     "path": "books/b1/progress/pc1.json",
+     "md5": "theirs",
+     "size": 10,
+     "id": "pcprog"
+    }
+   ],
+   "expect": {
+    "uploads": [],
+    "downloads": [
+     "books/b1/book.json",
+     "books/b1/chapters/02.md",
+     "books/b1/chapters/02.pdf",
+     "books/b1/media/02-podcast.m4a",
+     "books/b1/progress/pc1.json"
+    ],
+    "deletes": []
+   }
+  },
+  {
+   "name": "a studying device sends a book it added, its title first",
+   "device": "web1",
+   "role": "pad",
+   "wantedMedia": [],
+   "takenInbox": [
+    "inbox/old-1.pdf",
+    "inbox/old-1.json"
+   ],
+   "removed": [],
+   "local": [
+    {
+     "path": "inbox/abc-123.pdf",
+     "md5": "book",
+     "size": 10
+    },
+    {
+     "path": "inbox/abc-123.json",
+     "md5": "title",
+     "size": 10
+    },
+    {
+     "path": "inbox/old-1.pdf",
+     "md5": "a",
+     "size": 10
+    },
+    {
+     "path": "inbox/old-1.json",
+     "md5": "a",
+     "size": 10
+    }
+   ],
+   "remote": [],
+   "expect": {
+    "uploads": [
+     {
+      "path": "inbox/abc-123.json",
+      "replacing": null
+     },
+     {
+      "path": "inbox/abc-123.pdf",
+      "replacing": null
+     }
+    ],
+    "downloads": [],
+    "deletes": []
+   }
+  },
+  {
+   "name": "a preparer downloads new inbox books and deletes the ones it took",
+   "device": "pc1",
+   "role": "mac",
+   "wantedMedia": [],
+   "takenInbox": [
+    "inbox/done-1.pdf",
+    "inbox/done-1.json"
+   ],
+   "removed": [],
+   "local": [],
+   "remote": [
+    {
+     "path": "inbox/new-1.pdf",
+     "md5": "a",
+     "size": 10,
+     "id": "n1"
+    },
+    {
+     "path": "inbox/new-1.json",
+     "md5": "a",
+     "size": 10,
+     "id": "n1j"
+    },
+    {
+     "path": "inbox/done-1.pdf",
+     "md5": "a",
+     "size": 10,
+     "id": "d1"
+    },
+    {
+     "path": "inbox/done-1.json",
+     "md5": "a",
+     "size": 10,
+     "id": "d1j"
+    }
+   ],
+   "expect": {
+    "uploads": [],
+    "downloads": [
+     "inbox/new-1.json",
+     "inbox/new-1.pdf"
+    ],
+    "deletes": [
+     "d1",
+     "d1j"
+    ]
+   }
+  },
+  {
+   "name": "a studying device never downloads inbox books, a preparer never uploads them",
+   "device": "pc1",
+   "role": "mac",
+   "wantedMedia": [],
+   "takenInbox": [],
+   "removed": [],
+   "local": [
+    {
+     "path": "inbox/mine-1.pdf",
+     "md5": "a",
+     "size": 10
+    }
+   ],
+   "remote": [],
+   "expect": {
+    "uploads": [],
+    "downloads": [],
+    "deletes": []
+   }
+  },
+  {
+   "name": "names that climb out of the library, or are private, never come down",
+   "device": "web1",
+   "role": "pad",
+   "wantedMedia": [],
+   "takenInbox": [],
+   "removed": [],
+   "local": [],
+   "remote": [
+    {
+     "path": "books/b1/../../evil.json",
+     "md5": "a",
+     "size": 10,
+     "id": "e1"
+    },
+    {
+     "path": "books/b1//x.json",
+     "md5": "a",
+     "size": 10,
+     "id": "e2"
+    },
+    {
+     "path": "books/b1/pipeline.log",
+     "md5": "a",
+     "size": 10,
+     "id": "e3"
+    },
+    {
+     "path": "books/b1/raw/page.txt",
+     "md5": "a",
+     "size": 10,
+     "id": "e4"
+    },
+    {
+     "path": "books/../x/y",
+     "md5": "a",
+     "size": 10,
+     "id": "e5"
+    },
+    {
+     "path": "books/b1/a\\b.json",
+     "md5": "a",
+     "size": 10,
+     "id": "e6"
+    },
+    {
+     "path": "notes.txt",
+     "md5": "a",
+     "size": 10,
+     "id": "e7"
+    },
+    {
+     "path": "books/b1/book.json",
+     "md5": "a",
+     "size": 10,
+     "id": "ok"
+    }
+   ],
+   "expect": {
+    "uploads": [],
+    "downloads": [
+     "books/b1/book.json"
+    ],
+    "deletes": []
+   }
+  },
+  {
+   "name": "files bigger than two gigabytes stay in the Drive",
+   "device": "web1",
+   "role": "pad",
+   "wantedMedia": [],
+   "takenInbox": [],
+   "removed": [],
+   "local": [],
+   "remote": [
+    {
+     "path": "books/b1/book.json",
+     "md5": "a",
+     "size": 10,
+     "id": "small"
+    },
+    {
+     "path": "books/b1/chapters/03.md",
+     "md5": "a",
+     "size": 2147483649,
+     "id": "huge"
+    }
+   ],
+   "expect": {
+    "uploads": [],
+    "downloads": [
+     "books/b1/book.json"
+    ],
+    "deletes": []
+   }
+  },
+  {
+   "name": "duplicates keep the newest, then the highest id, and the rest are deleted",
+   "device": "web1",
+   "role": "pad",
+   "wantedMedia": [],
+   "takenInbox": [],
+   "removed": [],
+   "local": [],
+   "remote": [
+    {
+     "path": "books/b1/book.json",
+     "md5": "v1",
+     "size": 10,
+     "id": "a1",
+     "modified": 1000
+    },
+    {
+     "path": "books/b1/book.json",
+     "md5": "v2",
+     "size": 10,
+     "id": "a2",
+     "modified": 2000
+    },
+    {
+     "path": "books/b1/chapters/01.md",
+     "md5": "w1",
+     "size": 10,
+     "id": "b1",
+     "modified": 500
+    },
+    {
+     "path": "books/b1/chapters/01.md",
+     "md5": "w2",
+     "size": 10,
+     "id": "b2",
+     "modified": 500
+    },
+    {
+     "path": "deviceinfo/pc1.json",
+     "md5": "a",
+     "size": 10,
+     "id": "n1",
+     "modified": 10
+    },
+    {
+     "path": "deviceinfo/pc1.json",
+     "md5": "a",
+     "size": 10,
+     "id": "n2",
+     "modified": 20
+    }
+   ],
+   "expect": {
+    "uploads": [],
+    "downloads": [
+     "books/b1/book.json",
+     "books/b1/chapters/01.md"
+    ],
+    "deletes": [
+     "a1",
+     "b1",
+     "n1"
+    ]
+   }
+  },
+  {
+   "name": "nothing of a removed book goes up or comes down",
+   "device": "pc1",
+   "role": "mac",
+   "wantedMedia": [],
+   "takenInbox": [],
+   "removed": [
+    "gone"
+   ],
+   "local": [
+    {
+     "path": "books/gone/book.json",
+     "md5": "x",
+     "size": 10
+    },
+    {
+     "path": "books/gone/progress/pc1.json",
+     "md5": "p",
+     "size": 10
+    },
+    {
+     "path": "books/kept/book.json",
+     "md5": "k",
+     "size": 10
+    }
+   ],
+   "remote": [
+    {
+     "path": "books/gone/progress/ipad1.json",
+     "md5": "a",
+     "size": 10,
+     "id": "gp"
+    },
+    {
+     "path": "removed/gone.json",
+     "md5": "a",
+     "size": 10,
+     "id": "rm"
+    }
+   ],
+   "expect": {
+    "uploads": [
+     {
+      "path": "books/kept/book.json",
+      "replacing": null
+     }
+    ],
+    "downloads": [],
+    "deletes": []
+   }
+  },
+  {
+   "name": "progress already in the Drive as it is here doesn't go up again",
+   "device": "pc1",
+   "role": "mac",
+   "wantedMedia": [],
+   "takenInbox": [],
+   "removed": [],
+   "local": [
+    {
+     "path": "books/b1/progress/pc1.json",
+     "md5": "same",
+     "size": 10
+    },
+    {
+     "path": "books/b1/chapters/01.md",
+     "md5": "c",
+     "size": 10
+    }
+   ],
+   "remote": [
+    {
+     "path": "books/b1/progress/pc1.json",
+     "md5": "same",
+     "size": 10,
+     "id": "p"
+    }
+   ],
+   "expect": {
+    "uploads": [
+     {
+      "path": "books/b1/chapters/01.md",
+      "replacing": null
+     }
+    ],
+    "downloads": [],
+    "deletes": []
+   }
+  }
+ ]
+}

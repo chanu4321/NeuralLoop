@@ -232,13 +232,105 @@ def load(folder: Path, now: float | None = None) -> dict:
 
 
 def others(folder: Path) -> list[dict]:
-    """Other devices' progress for this book (devices/<id>.json), when a library came from a Mac with sync."""
+    """Other devices' progress for this book (devices/<id>.json, downloaded by sync). When some of this
+    device's study time is already counted under an id it gave up (`counted elsewhere`) and that id's file is
+    here, one more entry takes that time back off, so merging counts it once."""
     found = []
+    present: set[str] = set()
     with contextlib.suppress(OSError):
         for path in sorted((folder / "devices").glob("*.json")):
             with contextlib.suppress(OSError, ValueError):
                 found.append(normalize(json.loads(path.read_bytes())))
+                present.add(path.stem)
+    counted = load_counted(folder)
+    if counted:
+        own = load(folder)["log"]
+        correction = counted_correction(counted, own, present)
+        if correction:
+            fix = empty()
+            fix["log"] = correction
+            found.append(fix)
     return found
+
+
+# Time counted under an id this device gave up (.counted-elsewhere.json: CountedElsewhere in Progress.swift).
+# Two devices with one id (a copied PC, a restored backup) both carry the history up to the copy; after one
+# takes a new id, only its time beyond what's counted under the old id (while that id's file is in the Drive)
+# counts.
+
+COUNTED_FILE = ".counted-elsewhere.json"
+
+
+def load_counted(folder: Path) -> dict[str, dict[str, float]] | None:
+    """id given up → day → seconds already counted under it (also reads the older {log, ids} shape)."""
+    try:
+        raw = json.loads((folder / COUNTED_FILE).read_bytes())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    if isinstance(raw.get("byID"), dict):
+        return {k: _numbers(v) for k, v in raw["byID"].items() if isinstance(v, dict)}
+    log = _numbers(raw.get("log"))
+    ids = [i for i in raw.get("ids") or [] if isinstance(i, str)] if isinstance(raw.get("ids"), list) else []
+    out: dict[str, dict[str, float]] = {}
+    for index, device in enumerate(ids):
+        out.setdefault(device, dict(log) if index == 0 else {})
+    return out
+
+
+def save_counted(counted: dict[str, dict[str, float]], folder: Path) -> None:
+    tmp = folder / (COUNTED_FILE + ".tmp")
+    tmp.write_bytes(dumps({"byID": counted}))
+    portable.replace(tmp, folder / COUNTED_FILE)
+
+
+def counted_add(counted: dict[str, dict[str, float]], device: str, sent: dict[str, float]) -> None:
+    """The time under `device` (just given up) joins what's counted elsewhere. An id already added changes
+    nothing."""
+    if device not in counted:
+        counted[device] = {day: s for day, s in sent.items() if s > 0}
+
+
+def counted_log(counted: dict[str, dict[str, float]], present: set[str]) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for device, log in counted.items():
+        if device in present:
+            for day, seconds in log.items():
+                out[day] = out.get(day, 0.0) + seconds
+    return out
+
+
+def counted_beyond(counted: dict, own: dict[str, float], present: set[str]) -> dict[str, float]:
+    """This device's log beyond what's counted under the ids in `present` (days with nothing left go)."""
+    already = counted_log(counted, present)
+    return {day: left for day, s in own.items() if (left := s - already.get(day, 0.0)) > 0}
+
+
+def counted_correction(counted: dict, own: dict[str, float], present: set[str]) -> dict[str, float]:
+    """What merging takes off this device's own log: never more than the own log holds that day."""
+    out = {}
+    for day, seconds in counted_log(counted, present).items():
+        off = min(seconds, own.get(day, 0.0))
+        if off > 0:
+            out[day] = -off
+    return out
+
+
+def uploadable(counted: dict, data: bytes, present: set[str]) -> bytes | None:
+    """progress.json as it goes up under this device's new id: the same, with only the time beyond what's
+    counted under the ids `present` in that Drive (every other field as it is); unchanged when none of them is
+    there. None if it isn't a JSON object."""
+    try:
+        raw = json.loads(data)
+    except ValueError:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    if not counted_log(counted, present):
+        return data
+    raw["log"] = counted_beyond(counted, normalize(raw)["log"], present)
+    return dumps(raw)
 
 
 def load_merged(folder: Path) -> tuple[dict, dict]:
