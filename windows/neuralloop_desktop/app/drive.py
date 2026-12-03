@@ -3,7 +3,7 @@ an in-memory stand-in with the same behaviour for tests (DriveStore.swift). File
 library path (core/sync.py).
 
 Every call is `async`, so the sync engine runs the same in the Windows app (each call on a worker thread) and
-in the phone's web app (Pyodide, where the browser's fetch does the work: web/drive.py)."""
+in the phone's web app (Pyodide, where the browser's fetch does the work: web/webapi.py)."""
 
 from __future__ import annotations
 
@@ -112,12 +112,14 @@ class GoogleDrive:
     expires, and when asked to (Google refused it with a 401). `base` can point at a local stand-in
     (scripts/fake_drive.py) in development."""
 
-    def __init__(self, token: Callable[[bool], object], base: str = "https://www.googleapis.com"):
+    def __init__(
+        self, token: Callable[[bool], object], base: str = "https://www.googleapis.com", transport=None
+    ):
         self.token = token
         self.api = f"{base}/drive/v3/files"
         self.upload_api = f"{base}/upload/drive/v3/files"
-
-    # One HTTP exchange, on a worker thread (urllib blocks).
+        # One HTTP exchange: urllib on a worker thread; in the web app, the browser's fetch (web/webapi.py).
+        self.transport = transport or (lambda *exchange: asyncio.to_thread(_exchange, *exchange))
 
     async def _call(
         self, method: str, url: str, body: bytes | Path | None = None, headers: dict | None = None
@@ -125,7 +127,7 @@ class GoogleDrive:
         async def once(force: bool):
             token = await _value(self.token(force))
             sent = {"Authorization": f"Bearer {token}", **(headers or {})}
-            return await asyncio.to_thread(_exchange, method, url, body, sent)
+            return await self.transport(method, url, body, sent)
 
         status, reply, got = await once(False)
         if status == 401:  # refused: one fresh token, one more try
