@@ -14,11 +14,11 @@ What it holds:
     sw.js, files.json      the service worker, and the files it keeps for offline use
     manifest.webmanifest, icon-*.png
 
-Pyodide and pdf.js come from cdn.jsdelivr.net (pinned below) and are kept by the service worker after the
-first visit. Google's sign-in needs a **Web application** OAuth client in the same Google Cloud project as the
-other apps, with this site's address as an authorised JavaScript origin: its client ID goes in
-web/google-client.json ({"client_id": "…"}, not in git) or the NEURALLOOP_WEB_CLIENT_ID environment variable.
-`--fake-drive` builds for development with scripts/fake_drive.py instead (see web/serve.py).
+Pyodide and pdf.js come from cdn.jsdelivr.net (their npm packages, pinned below) and are kept by the service
+worker after the first visit. Google's sign-in needs a **Web application** OAuth client in the same Google
+Cloud project as the other apps, with this site's address as an authorised JavaScript origin: its client ID
+goes in web/google-client.json ({"client_id": "…"}, not in git) or the NEURALLOOP_WEB_CLIENT_ID environment
+variable. `--fake-drive` builds for development with scripts/fake_drive.py instead (see web/serve.py).
 """
 
 import argparse
@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 UI = ROOT / "windows" / "neuralloop_desktop" / "ui"
-PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
+PYODIDE = "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/"  # the npm package: the core, all this app loads
 PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438"
 ICON = ROOT / "apple" / "App" / "iPad" / "Assets.xcassets" / "AppIcon.appiconset" / "icon-1024.png"
 FAKE_DRIVE_PATH = "fake-drive"  # web/serve.py passes this path on to scripts/fake_drive.py

@@ -54,7 +54,7 @@ jobs:
         run: python -m pip install --require-hashes -r web/requirements.txt
       - name: Pyodide for Node (the version web/build.py pins)
         run: |
-          version="$(sed -n 's|^PYODIDE = "https://cdn.jsdelivr.net/pyodide/v\([0-9.]*\)/full/"$|\1|p' web/build.py)"
+          version="$(sed -n 's|^PYODIDE = "https://cdn.jsdelivr.net/npm/pyodide@\([0-9.]*\)/".*|\1|p' web/build.py)"
           test -n "$version"
           mkdir -p "$RUNNER_TEMP/pyodide" && cd "$RUNNER_TEMP/pyodide"
           npm install --no-audit --no-fund --ignore-scripts "pyodide@$version"
