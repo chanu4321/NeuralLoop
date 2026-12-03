@@ -224,7 +224,7 @@ rebuilds a stale runtime, signs nested code inside out, builds the DMG with dmgb
 2. `docs/specs/06-speed.md` — reading-order queue, media lane, streamed podcast lines and submit-then-poll for NotebookLM done;
    next: a warm worker process.
 3. `docs/specs/04-native-macos-app.md` + `docs/specs/07-every-device.md` — the SwiftUI Mac app is the product (the Tauri app
-   and the per-book study site are gone; their screens live in the app). Windows is done (`windows/`; no Drive sync yet); next: Drive sync on Windows, then Linux laptops. Done: Pip's rig,
+   and the per-book study site are gone; their screens live in the app). Windows is done (`windows/`, with Drive sync: Settings → Sync, its own Google account); next: Linux laptops. Done: Pip's rig,
    the first-launch sign-in and guided tour, the Google Drive library and the iPad app (spec 07; needs the owner's OAuth client
    ID in `apple/Config/Google.xcconfig`, see `docs/DEVELOPMENT.md`).
 4. `docs/specs/02-book-import-and-parsing.md` — parse preview, correct parsing, tests on real-world shapes.

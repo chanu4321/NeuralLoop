@@ -116,8 +116,9 @@ python -m pip install --no-deps --no-build-isolation -e ./pipeline -e ./windows
 python windows/build.py      # dist\NeuralLoop-<version>-Setup.exe (with Inno Setup) and a .zip
 ```
 
-What's different from the Mac: no Google Drive sync or iPad library yet, Kokoro voices instead of Rumik, and keys
-are kept in Windows Credential Manager. Your books live in `%LOCALAPPDATA%\NeuralLoop`.
+What's different from the Mac: Kokoro voices instead of Rumik, and keys are kept in Windows Credential Manager.
+Settings → Sync keeps your library in a Google Drive for your other devices; it can be a different Google account from
+NotebookLM's. Your books live in `%LOCALAPPDATA%\NeuralLoop`.
 
 </details>
 

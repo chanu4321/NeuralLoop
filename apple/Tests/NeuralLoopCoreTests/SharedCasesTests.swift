@@ -3,7 +3,7 @@ import Testing
 @testable import NeuralLoopCore
 
 // The cases the Windows app's Python core runs too (testdata/core, read by windows/tests/test_shared_cases.py), so the
-// two cores' rules can't drift apart: FSRS, progress merging, the prep window, and nudges.
+// two cores' rules can't drift apart: FSRS, progress merging, the prep window, nudges, and the sync plan.
 
 private let casesFolder = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -93,5 +93,27 @@ private func close(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-9 * max(
         } else {
             #expect(got == nil, "\(name): expected no nudge, got \(got?.title ?? "")")
         }
+    }
+}
+
+@Test func sharedSyncPlanCases() throws {
+    for c in try cases("sync-plan.json") {
+        let name = c["name"] as? String ?? "?"
+        let local = try #require(c["local"] as? [[String: Any]]).map {
+            SyncFile(path: $0["path"] as? String ?? "", md5: $0["md5"] as? String ?? "", size: ($0["size"] as? NSNumber)?.int64Value ?? 0)
+        }
+        let remote = try #require(c["remote"] as? [[String: Any]]).map {
+            SyncFile(path: $0["path"] as? String ?? "", md5: $0["md5"] as? String ?? "", size: ($0["size"] as? NSNumber)?.int64Value ?? 0,
+                     id: $0["id"] as? String, modified: ($0["modified"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) })
+        }
+        let role = try #require(SyncRole(rawValue: c["role"] as? String ?? ""))
+        let plan = SyncPlan.make(local: local, remote: remote, device: c["device"] as? String ?? "", role: role,
+                                 wantedMedia: Set(c["wantedMedia"] as? [String] ?? []), takenInbox: Set(c["takenInbox"] as? [String] ?? []),
+                                 removed: Set(c["removed"] as? [String] ?? []))
+        let expect = try #require(c["expect"] as? [String: Any])
+        let uploads = try #require(expect["uploads"] as? [[String: Any]]).map { "\($0["path"] as? String ?? ""):\($0["replacing"] as? String ?? "-")" }
+        #expect(plan.uploads.map { "\($0.path):\($0.id ?? "-")" } == uploads, "\(name): uploads")
+        #expect(plan.downloads.map(\.path) == (expect["downloads"] as? [String] ?? []), "\(name): downloads")
+        #expect(plan.deletes.compactMap(\.id).sorted() == (expect["deletes"] as? [String] ?? []), "\(name): deletes")
     }
 }

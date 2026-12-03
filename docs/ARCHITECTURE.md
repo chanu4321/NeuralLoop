@@ -181,7 +181,8 @@ The Windows app reads and writes exactly what the Mac app does (book folders, `b
 and runs the same pipeline, so it is the Mac app's behaviour in Python rather than a new design:
 
 - **`neuralloop_desktop/core`** — `NeuralLoopCore` ported rule for rule (FSRS, the loop, progress merging, the
-  just-ahead window, nudges, the pipeline's command line), with the Swift tests' cases in `windows/tests`.
+  just-ahead window, nudges, the pipeline's command line, the sync plan and Google sign-in), with the Swift tests' cases
+  in `windows/tests` and the shared ones in `testdata/core`.
 - **`neuralloop_desktop/app`** — the services: the library and its background loop, pipeline runs, keys in Windows
   Credential Manager, notifications, Pip in the notification area, and a small web server on `127.0.0.1` (a random
   token in every path) that hands the window its pages and a book's media.
@@ -190,7 +191,13 @@ and runs the same pipeline, so it is the Mac app's behaviour in Python rather th
 - **`build.py`** — PyInstaller makes `NeuralLoop.exe` (the app) and `nl-book.exe` (the pipeline, a console program
   so its output can be read) in one folder; Inno Setup wraps it in a per-user installer.
 
-What it leaves out for now: Drive sync and the iPad library. Its voices are Kokoro, since Rumik needs Apple silicon.
+- **Drive sync** — `app/syncengine.py` is `SyncEngine` (each Drive call awaited, so the phone's web app can run it
+  too), `app/drive.py` the Drive client, `app/google.py` the sign-in (a Desktop client, answered on a one-time page on
+  `127.0.0.1`), and `app/drivesync.py` the loop. The PC prepares books, like the Mac: it uploads them and takes books
+  from the inbox. Its sync account is its own, so the library can live in another Google account's Drive than
+  NotebookLM's (Settings → Sync); a full Drive is said plainly there.
+
+Its voices are Kokoro, since Rumik needs Apple silicon.
 
 ### `scripts/`
 
@@ -199,7 +206,7 @@ What it leaves out for now: Drive sync and the iPad library. Its voices are Koko
 | `build-runtime.sh` | Builds the private runtime the Mac app ships with: Python 3.12.14, packages installed only from hash-locked wheels (`runtime-requirements.txt`), Ollama checked by SHA-256 and Apple Team ID, Chromium for videos (downloaded by Playwright over HTTPS, then checked against a recorded SHA-256 of its installed files), and the licence texts in `runtime/licenses`. Built in a temp folder and swapped in only after every check passes |
 | `package-mac.sh` | Release build → runtime inside the app → signs nested code inside out → the DMG with Pip's "move in" window → re-checks the DMG as if downloaded |
 | `dev-signing-identity.sh` | One stable local signing identity so macOS remembers the app's permissions across rebuilds |
-| `fake_drive.py` | A local stand-in for the Google Drive calls, for testing Mac ↔ iPad sync without a Google account (development builds only) |
+| `fake_drive.py` | A local stand-in for the Google Drive calls, for testing Mac ↔ iPad ↔ Windows sync without a Google account (development builds only) |
 
 ### `design/`
 
@@ -233,7 +240,7 @@ books/<id>/
 In your Google Drive (hidden app folder, only NeuralLoop can see it): `books/<id>/…` (everything above except private
 files: logs, locks, state, your source copy, other devices' downloads), `books/<id>/progress/<device>.json`, `inbox/`.
 
-On Windows: the same layout in `%LOCALAPPDATA%\NeuralLoop\` (an older build's `%APPDATA%\NeuralLoop` moves there once) (no `sync-state.json` or `inbox/` yet), plus `voices/kokoro/`
+On Windows: the same layout in `%LOCALAPPDATA%\NeuralLoop\` (an older build's `%APPDATA%\NeuralLoop` moves there once) plus `voices/kokoro/` and `sync-device.json` (this PC's sync id)
 (the Kokoro voice files) and `webview/` (the window's own browser storage). API keys: Windows Credential Manager.
 
 API keys: the macOS Keychain. Google Drive tokens: the Keychain (this device only). NotebookLM's session: managed by
@@ -241,7 +248,8 @@ notebooklm-py in `~/.notebooklm`.
 
 ## How sync works
 
-- **One owner per file.** The Mac prepares books, so only the Mac uploads book files; an iPad only downloads them.
+- **One owner per file.** The Mac (or a Windows PC) prepares books, so only it uploads book files; an iPad only
+  downloads them.
   Each device uploads only `progress/<its id>.json`. So two devices never fight over a file.
 - **Merging, not overwriting.** A device shows its own progress merged with every other device's: the latest review
   of a card wins, a step done anywhere counts, study time adds up across devices (each file holds only its own time).

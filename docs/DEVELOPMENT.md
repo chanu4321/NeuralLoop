@@ -75,8 +75,8 @@ Kokoro's phonemes come from the `espeak-ng` program, run as its own process (it'
 library). The Windows build ships the official one (`build.py` fetches it, pinned by SHA-256); on Linux install it
 (`sudo apt install espeak-ng`); `NEURALLOOP_ESPEAK` points at any other copy.
 
-Not on Windows yet: Google Drive sync and the iPad library (spec 07), and the Mac's "move into Applications" sheet
-(the installer covers it). Voices are Kokoro (Apache-2.0) instead of Rumik, which needs Apple silicon. The installer
+Drive sync works on Windows (Settings → Sync; the PC prepares books like the Mac, see "Google Drive sync" below). Not on
+Windows: the Mac's "move into Applications" sheet (the installer covers it). Voices are Kokoro (Apache-2.0) instead of Rumik, which needs Apple silicon. The installer
 isn't signed, so SmartScreen asks once (**More info → Run anyway**).
 
 ## Signing
@@ -125,6 +125,13 @@ public repo so forks register their own app instead of appearing as yours.
    `.gitignore`).
 8. Rebuild: `make package` (then install the new DMG), and the iPad app from Xcode. Sign in from **Settings → Account**
    on the Mac and from the profile button → Settings on the iPad, with the same Google account.
+9. For the Windows app: **Clients → Create client** → application type **Desktop app**, in the same project (every
+   client of one project reaches the same hidden folder, so the PC sees the Mac's and iPad's library). **Download JSON**
+   and save it as `windows/google-client.json` (in `.gitignore`); `python windows/build.py` bundles it. A desktop client
+   has a "client secret" in that file; Google says plainly it isn't secret for installed apps, but keep it out of the
+   public repo like the iOS ID. Sign in from **Settings → Sync** on the PC: it can be a different Google account from
+   the one NotebookLM uses (handy when that Drive is full); every device then signs in to the library's account. CI builds
+   take the same JSON from the repository secret `GOOGLE_CLIENT_WINDOWS`.
 
 While the project is in **Testing**, only test users can sign in (up to 100), and Google asks them to sign in again
 about once a week. That's perfect for you and a few friends.
@@ -156,7 +163,9 @@ is used through unofficial interfaces.
 
 Development builds can sync through a local stand-in for Drive, so you can try the Mac app and the iPad **simulator**
 together: `python scripts/fake_drive.py`, then launch both development builds with `-NLFakeDrive http://127.0.0.1:8765`.
-(It only listens on this Mac, so it can't reach a physical iPad; use Step 1 for that.)
+(It only listens on this Mac, so it can't reach a physical iPad; use Step 1 for that.) The Windows app uses it with
+`NEURALLOOP_FAKE_DRIVE=http://127.0.0.1:8765` (`make windows-dev` works too); `windows/tests/test_sync_http.py` syncs a
+PC and a phone through it.
 
 ## Installing on your iPad
 

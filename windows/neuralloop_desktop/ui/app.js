@@ -123,6 +123,8 @@ NL.on("page", page => {
   else go({ kind: "library" });
 });
 NL.on("panel", async () => { await refreshShelf(); renderPanel(); });
+NL.on("progress", () => { if (NL.view.kind === "book") window.BookScreen.shelfChanged(); });
+NL.on("sync", status => { if (NL.view.kind === "settings" && NL.view.page === "sync") NL.drawSync?.(status); });
 
 function wireWindow() {
   const input = () => { NL.lastInput = Date.now(); };
@@ -380,6 +382,7 @@ const PAGES = [
   ["ai", "Your AI", "Engine, models, and keys"],
   ["voices", "Voices", "The podcast hosts' voices"],
   ["nudges", "Nudges", "Gentle reminders from Pip"],
+  ["sync", "Sync", "Your library on your phone and iPad"],
 ];
 
 async function renderSettings(page) {
@@ -393,7 +396,7 @@ async function renderSettings(page) {
   const content = el("div", { class: "content", id: "main" }, el("div", { class: "row" }, el("span", { class: "spinner" }), "One moment…"));
   const top = topbar("Settings", () => go({ kind: "library" }));
   app().replaceChildren(top, el("div", { class: "settings" }, nav, content));
-  const body = page === "ai" ? await aiPage() : page === "voices" ? await voicesPage() : page === "nudges" ? await nudgesPage() : await accountPage();
+  const body = page === "ai" ? await aiPage() : page === "voices" ? await voicesPage() : page === "nudges" ? await nudgesPage() : page === "sync" ? await syncPage() : await accountPage();
   content.replaceChildren(body);
 }
 
@@ -455,6 +458,65 @@ async function accountPage() {
       who.after(status);
     }
   });
+  return col;
+}
+
+async function syncPage() {
+  const col = el("div", { class: "col" });
+  const body = el("div", { class: "col" });
+  const devices = el("div", { class: "col", style: "gap:6px" });
+  col.append(card("Google Drive",
+    el("p", { class: "small muted" }, "Your books and progress live in a hidden folder in a Google Drive, so your phone and iPad can study them too. It can be a different Google account from the one NotebookLM uses: handy when that Drive is full."),
+    body));
+  col.append(card("Your devices", devices));
+  const status = el("p", { class: "small muted" }, "");
+  NL.on("signin-sync", text => { status.textContent = text; });
+  const draw = s => {
+    body.replaceChildren();
+    if (!s.available) {
+      body.append(el("p", { class: "small muted" }, "This copy of NeuralLoop was built without a Google sign-in, so it can't sync. Builds from the NeuralLoop website can."));
+      devices.replaceChildren(el("p", { class: "small muted" }, "Only this PC for now."));
+      return;
+    }
+    if (!s.signedIn) {
+      const signIn = btn("Choose a Google account", async () => {
+        signIn.disabled = true; status.textContent = "A browser window is opening. Pick the account for your library there, then come back.";
+        const result = await NL.api.sync_sign_in();
+        if (result.ok) { status.textContent = ""; draw(result); }
+        else { signIn.disabled = false; status.textContent = result.cancelled ? "" : result.message || "Sign-in didn't finish."; }
+      }, "primary");
+      body.append(el("div", { class: "row" }, el("span", { class: "faint" }, "○"), el("span", {}, "Not syncing"), el("span", { class: "spacer" }), signIn), status);
+      devices.replaceChildren(el("p", { class: "small muted" }, "Once you choose an account, every device signed in to it shows up here."));
+      return;
+    }
+    const who = s.development ? "the development stand-in" : s.email || "your Google account";
+    const when = s.syncing ? "Syncing now…" : s.lastSync ? `Last synced ${new Date(s.lastSync).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "Getting ready…";
+    body.append(el("div", { class: "row wrap" }, el("span", { class: s.full ? "bad" : "ok" }, "●"), el("span", {}, `Syncing with ${who}`), el("span", { class: "spacer" }),
+      btn("Sync now", () => NL.api.sync_now().then(draw), "small"),
+      btn("Use another account", async () => {
+        const answer = await dialog("Sync with another Google account?", "Pip signs out of this one and asks which account to use. Your books stay on this PC and go to the new account's Drive. Your phone and iPad then sign in to the new account too.",
+          [{ label: "Keep this one", value: "keep" }, { label: "Choose another", value: "switch", kind: "primary" }]);
+        if (answer !== "switch") return;
+        draw(await NL.api.sync_sign_out());
+        status.textContent = "A browser window is opening. Pick the account for your library there, then come back.";
+        const result = await NL.api.sync_sign_in();
+        status.textContent = result.ok || result.cancelled ? "" : result.message || "Sign-in didn't finish.";
+        draw(result.ok ? result : await NL.api.sync_status());
+      }, "small"),
+      btn("Stop syncing", async () => draw(await NL.api.sync_sign_out()), "small")));
+    body.append(el("p", { class: "tiny faint" }, when), status);
+    if (s.full) {
+      body.append(el("div", { class: "card sunk small" }, `${s.email || "This account"}'s Google Drive is full, so Pip can't add more of your library there. Free some space in that Drive, or press Use another account and choose one with room.`));
+    } else if (s.problem) {
+      body.append(el("p", { class: "tiny faint" }, s.problem));
+    }
+    const list = (s.devices || []).map(d => el("div", { class: "row small" }, el("span", {}, d.kind === "web" ? "📱" : d.kind === "pad" ? "📲" : "💻"),
+      el("span", {}, d.name + (d.thisDevice ? " (this PC)" : "")), el("span", { class: "spacer" }),
+      el("span", { class: "faint" }, d.thisDevice ? "now" : new Date(d.lastSync).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }))));
+    devices.replaceChildren(...(list.length ? list : [el("p", { class: "small muted" }, "Only this PC so far. On your phone, open NeuralLoop's web app and sign in with the same Google account.")]));
+  };
+  NL.drawSync = draw;
+  draw(await NL.api.sync_status());
   return col;
 }
 

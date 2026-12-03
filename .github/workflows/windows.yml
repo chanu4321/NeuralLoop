@@ -43,6 +43,15 @@ jobs:
       - name: Failing tests as annotations
         if: failure()
         run: python scripts/ci_annotate.py pipeline-results.xml windows-results.xml
+      - name: This build's Google client for Drive sync, when the repository has one (secret GOOGLE_CLIENT_WINDOWS)
+        # The Desktop client's JSON from Google Cloud (docs/DEVELOPMENT.md, "Google Drive sync"). Without it the
+        # app builds the same, and Settings → Sync says this copy can't sign in to Google.
+        if: success() || failure()
+        shell: bash
+        env:
+          GOOGLE_CLIENT: ${{ secrets.GOOGLE_CLIENT_WINDOWS }}
+        run: |
+          if [ -n "$GOOGLE_CLIENT" ]; then printf '%s' "$GOOGLE_CLIENT" > windows/google-client.json; fi
       - name: Build NeuralLoop.exe and nl-book.exe, make the sample book with them, pack the installer
         # Inno Setup comes with GitHub's Windows images; build.py packs a zip either way. It runs even when a test
         # failed, so one run shows everything.

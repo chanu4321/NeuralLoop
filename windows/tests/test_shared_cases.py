@@ -1,12 +1,12 @@
-"""The cases the Swift core's tests run too (testdata/core): FSRS, progress merging, the prep window and
-nudges."""
+"""The cases the Swift core's tests run too (testdata/core): FSRS, progress merging, the prep window, nudges,
+and the sync plan."""
 
 import json
 from pathlib import Path
 
 import pytest
 from neuralloop_desktop.core import book as books
-from neuralloop_desktop.core import loop, nudges, prep, progress
+from neuralloop_desktop.core import loop, nudges, prep, progress, sync
 
 CASES = Path(__file__).resolve().parents[2] / "testdata" / "core"
 
@@ -56,3 +56,19 @@ def test_nudges(case):
     )
     expect = case["expect"]
     assert (None if got is None else {k: got[k] for k in ("title", "body", "mood")}) == expect
+
+
+@pytest.mark.parametrize("case", cases("sync-plan.json"))
+def test_sync_plan(case):
+    local = [sync.SyncFile(f["path"], f["md5"], f["size"]) for f in case["local"]]
+    remote = [
+        sync.SyncFile(f["path"], f["md5"], f["size"], f["id"], f.get("modified")) for f in case["remote"]
+    ]
+    plan = sync.make(
+        local, remote, case["device"], case["role"],
+        set(case["wantedMedia"]), set(case["takenInbox"]), set(case["removed"]),
+    )  # fmt: skip
+    expect = case["expect"]
+    assert [{"path": f.path, "replacing": f.id} for f in plan.uploads] == expect["uploads"]
+    assert [f.path for f in plan.downloads] == expect["downloads"]
+    assert sorted(f.id for f in plan.deletes) == expect["deletes"]
