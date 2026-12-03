@@ -167,6 +167,36 @@ together: `python scripts/fake_drive.py`, then launch both development builds wi
 `NEURALLOOP_FAKE_DRIVE=http://127.0.0.1:8765` (`make windows-dev` works too); `windows/tests/test_sync_http.py` syncs a
 PC and a phone through it.
 
+## The phone's web app
+
+`web/` builds a static site that runs the Windows app's screens and Python core in the browser (Pyodide), for phones
+and tablets of any kind. It studies what a Mac or PC synced; it never prepares books.
+
+```bash
+pip install --require-hashes -r web/requirements.txt   # Pillow (the icons) and pytest
+python web/build.py                                     # dist/web (make web)
+python scripts/fake_drive.py &                          # development: the Drive stand-in…
+python web/build.py --fake-drive && python web/serve.py # …and the web app on http://127.0.0.1:8770 (make web-dev)
+NEURALLOOP_PYODIDE=…/node_modules/pyodide python -m pytest -q web/tests   # after npm install pyodide@<build.py's version>
+```
+
+With `make windows-dev` started as `NEURALLOOP_FAKE_DRIVE=http://127.0.0.1:8765 make windows-dev`, the Windows app and
+the web app sync through the same stand-in, so a book made on the "PC" appears on the "phone".
+
+**Hosting.** Any static host with HTTPS works (service workers need it): GitHub Pages from a branch or an Actions
+artifact, Netlify, Cloudflare Pages. Pyodide (about 10 MB) and pdf.js load from cdn.jsdelivr.net, pinned in
+`web/build.py`, and are kept for offline use after the first visit. A new build replaces the cached app on the next
+visit.
+
+**Google.** In the same Google Cloud project as the other clients (so every device reaches the same hidden folder):
+**Clients → Create client** → **Web application**, with the site's origin (`https://you.github.io`, say) under
+**Authorized JavaScript origins**. Put the client ID in `web/google-client.json` (`{"client_id": "…"}`, in
+`.gitignore`) or `NEURALLOOP_WEB_CLIENT_ID`, then build. The page uses Google Identity Services' token model: a token
+lasts an hour, and browsers only let Google's window open after a tap, so when it runs out the Sync page asks for a tap
+on **Sync now**. Studying keeps working meanwhile, and what you did goes up with the next sync.
+
+Not on the phone yet: checking recall with a model (word matching does it), notifications, and preparing books.
+
 ## Installing on your iPad
 
 For your own iPad, no paid Apple account is needed.
