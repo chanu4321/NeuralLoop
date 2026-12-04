@@ -5,6 +5,7 @@
 
 const STAGES = ["prime", "read", "recall", "map", "space"];
 const STAGE_ICONS = { prime: "🎧", read: "📖", recall: "💬", map: "🗺️", space: "🃏" };
+const STAGE_SHORT = { prime: "Listen", read: "Read", recall: "Recall", map: "Map", space: "Cards" };  // a phone's narrow tabs
 const ITEMS = { study: "The reading guide", graph: "The concept map", quiz: "The quiz", cards: "Flashcards", mindmap: "The mind map", audio: "The podcast", video: "The video" };
 
 const BookScreen = (() => {
@@ -139,7 +140,8 @@ const BookScreen = (() => {
     for (const st of STAGES) {
       const done = s.steps[st];
       const b = el("button", { type: "button", role: "tab", "aria-selected": st === stage, class: "step" + (st === stage ? " on" : "") + (done ? " done" : ""),
-        "aria-label": done ? `${data.labels[st]}, done` : data.labels[st] }, el("span", { "aria-hidden": "true" }, done ? "✓" : STAGE_ICONS[st]), el("span", {}, data.labels[st]));
+        "aria-label": done ? `${data.labels[st]}, done` : data.labels[st] }, el("span", { "aria-hidden": "true" }, done ? "✓" : STAGE_ICONS[st]),
+        el("span", { class: "long" }, data.labels[st]), el("span", { class: "short", "aria-hidden": "true" }, STAGE_SHORT[st] || data.labels[st]));
       b.onclick = () => { stage = st; stopAll(); chapterView(main, c, true); };
       steps.append(b);
     }
@@ -193,8 +195,10 @@ const BookScreen = (() => {
     overlay.querySelector("button").focus();
   }
 
-  function stepProgress(fraction, text, detail) {
-    return el("div", { class: "progress-row" }, el("b", { class: "small" }, text), App.progressBar(Math.min(1, fraction)), el("span", { class: "tiny faint" }, detail));
+  function stepProgress(fraction, text, detail, short) {
+    // `short`: the same in a few words, for a phone's narrow screen (the web app shows it in place of `text`).
+    const title = short ? [el("span", { class: "long" }, text), el("span", { class: "short" }, short)] : [text];
+    return el("div", { class: "progress-row" }, el("b", { class: "small" }, ...title), App.progressBar(Math.min(1, fraction)), el("span", { class: "tiny faint" }, detail));
   }
 
   function notReady(what, item, c) {
@@ -244,8 +248,9 @@ const BookScreen = (() => {
       const share = (spans, len) => len > 0 ? Math.min(1, spans.reduce((t, [a, b]) => t + Math.max(0, Math.min(b, len) - Math.max(a, 0)), 0) / len) : 0;
       const heard = c.audio ? share(w.audio, lengths.audio) : null, seen = c.video ? share(w.video, lengths.video) : null;
       const parts = [heard != null ? `Heard ${Math.floor(heard * 100)}% of the podcast` : null, seen != null ? `watched ${Math.floor(seen * 100)}% of the video` : null].filter(Boolean).join(" · ");
+      const short = [heard != null ? `🎧 Podcast ${Math.floor(heard * 100)}%` : null, seen != null ? `🎬 Video ${Math.floor(seen * 100)}%` : null].filter(Boolean).join("   ");
       listened.replaceChildren(stepProgress(Math.max(heard || 0, seen || 0) / 0.85, parts.charAt(0).toUpperCase() + parts.slice(1),
-        "This step ticks itself off once you've heard or watched most of one (85%). Skipping ahead doesn't count."));
+        "This step ticks itself off once you've heard or watched most of one (85%). Skipping ahead doesn't count.", short));
     };
     body.append(listened, el("h3", {}, "Watch"));
     if (c.video) {

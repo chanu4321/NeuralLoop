@@ -169,8 +169,11 @@ def build(out: Path, fake_drive: bool = False, pyodide: str = PYODIDE, pdfjs: st
         "start_url": "ui/index.html",
         "scope": "./",
         "display": "standalone",
-        "background_color": "#FFF7F2",
-        "theme_color": "#FFF7F2",
+        # Android colours an installed app's navigation (gesture) bar from the manifest alone, with one colour
+        # for light and dark: the dark paper suits both, where a light one leaves a white strip under a dark
+        # app.
+        "background_color": "#1D1716",
+        "theme_color": "#1D1716",
         "icons": [
             {"src": n, "sizes": n[5:-4] + "x" + n[5:-4], "type": "image/png", "purpose": "any"} for n in names
         ],
