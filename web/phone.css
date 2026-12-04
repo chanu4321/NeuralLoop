@@ -44,3 +44,17 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-a
   .hero button.big { white-space: nowrap; }
   .stats > * { padding: 8px; }
 }
+
+/* Nothing may push the page sideways (Android's larger text makes the screen narrower still): long rows wrap,
+   and the shelf's "pick up where you left off" card stacks. */
+@media (max-width: 760px) {
+  #app, .page, .chapter-main, .settings { overflow-x: hidden; }
+  video, img, canvas, svg, iframe { max-width: 100%; }
+  .player { flex-wrap: wrap; row-gap: 8px; max-width: 100%; box-sizing: border-box; }
+  .player input[type=range] { flex: 1 1 100px; min-width: 0; }
+  .player select { margin-left: auto; }
+  .resume { flex-direction: column; align-items: stretch; gap: 14px; }
+  .resume .cover { width: 100%; height: 96px; }
+  .resume > * { min-width: 0; }
+  .card, .row > * { min-width: 0; }
+}
