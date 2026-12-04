@@ -13,9 +13,11 @@ const TYPES = { m4a: "audio/mp4", mp3: "audio/mpeg", wav: "audio/wav", mp4: "vid
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml",
   json: "application/json", md: "text/markdown; charset=utf-8", txt: "text/plain; charset=utf-8", vtt: "text/vtt" };
 
+// A new build's files are fetched past the browser's HTTP cache (GitHub Pages lets it keep files for ten minutes),
+// or the new version would be stored with the old files in it.
 self.addEventListener("install", event => {
-  event.waitUntil(fetch(new URL("files.json", SCOPE)).then(r => r.json())
-    .then(files => caches.open(SHELL).then(cache => cache.addAll(files.map(f => new URL(f, SCOPE).href))))
+  event.waitUntil(fetch(new URL("files.json", SCOPE), { cache: "no-store" }).then(r => r.json())
+    .then(files => caches.open(SHELL).then(cache => cache.addAll(files.map(f => new Request(new URL(f, SCOPE), { cache: "reload" })))))
     .then(() => self.skipWaiting()));
 });
 

@@ -201,7 +201,16 @@
 
   async function start() {
     if ("serviceWorker" in navigator) {
-      try { await navigator.serviceWorker.register(`${ROOT}/sw.js`, { scope: `${ROOT}/` }); } catch (e) { console.warn("NeuralLoop: no offline support here", e); }
+      // A new version took over (it's checked each time the app opens): load it once, so one reopen is enough.
+      const had = Boolean(navigator.serviceWorker.controller);
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (had && !reloaded) { reloaded = true; location.reload(); }
+      });
+      try {
+        const registration = await navigator.serviceWorker.register(`${ROOT}/sw.js`, { scope: `${ROOT}/`, updateViaCache: "none" });
+        registration.update().catch(() => {});
+      } catch (e) { console.warn("NeuralLoop: no offline support here", e); }
     }
     const google = loadGoogle();
     const { loadPyodide } = await import(CONFIG.pyodide + "pyodide.mjs");
