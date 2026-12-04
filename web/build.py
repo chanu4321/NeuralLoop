@@ -104,7 +104,9 @@ def page(config: dict) -> str:
     """The Windows app's ui/index.html, with the web app's bridge in place of the development shim."""
     html = (UI / "index.html").read_text(encoding="utf-8")
     head = (
-        '  <meta name="theme-color" content="#FFF7F2">\n'
+        # The phone's status and navigation bars take the page's own paper colour, light or dark (styles.css).
+        '  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFF7F2">\n'
+        '  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1D1716">\n'
         '  <link rel="manifest" href="../manifest.webmanifest">\n'
         '  <link rel="apple-touch-icon" href="../apple-touch-icon.png">\n'
         '  <meta name="apple-mobile-web-app-capable" content="yes">\n'
