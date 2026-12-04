@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NeuralLoop</title>
+  <link rel="stylesheet" href="styles.css">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFF7F2">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1D1716">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="phone.css">
+  <script>window.NL_WEB_CONFIG = {"pyodide": "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/", "pdfjs": "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438", "pypdf": "pypdf-6.19.0-py3-none-any.whl", "clientId": "714538859128-chdmmncrnuo8svohu12jasqbij664ti7.apps.googleusercontent.com", "driveBase": ""};</script>
+  <script src="../assets/pip-poses.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div id="app" aria-live="polite"></div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <div id="dialog" role="dialog" aria-modal="true" hidden></div>
+  <div id="drop" hidden>
+    <div class="drop-inner"><div class="pip-slot" data-pose="hug" data-size="170"></div>
+      <h2>Drop your book here</h2></div>
+  </div>
+  <script src="graph.js"></script>
+  <script src="book.js"></script>
+  <script src="app.js"></script>
+  <script src="bridge.js"></script>
+</body>
+</html>
