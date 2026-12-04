@@ -167,6 +167,22 @@
     }
   };
 
+  // On a phone the chapter list is folded to the chapter you're in (phone.css): a tap opens it, a choice folds it.
+  document.addEventListener("click", e => {
+    const list = e.target.closest?.(".chapters");
+    const open = document.querySelector(".chapters.open");
+    if (!list) { open?.classList.remove("open"); return; }
+    if (!matchMedia("(max-width: 760px)").matches) return;
+    if (!list.classList.contains("open")) {
+      e.preventDefault();
+      e.stopPropagation();
+      list.classList.add("open");
+      list.querySelector(".chapter-item.on")?.scrollIntoView({ block: "nearest" });
+    } else if (e.target.closest(".chapter-item")) {
+      list.classList.remove("open");
+    }
+  }, true);
+
   // Media that came down after a chapter was opened: once it's in storage, the players load it again.
   NL.on("media", () => {
     if (!py) return;

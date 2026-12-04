@@ -16,12 +16,23 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-a
   .topbar { padding: 10px 12px; gap: 6px; flex-wrap: wrap; }
   .topbar .title { flex: 1 1 100%; order: 3; font-size: 15px; }
 
-  /* A book: the chapters become a row to swipe through above the chapter. */
+  /* A book: the chapters fold into one row, the chapter you're in, with ▾. A tap opens the whole list (bridge.js
+     toggles .open); choosing a chapter folds it again. */
   .book-page { display: flex; flex-direction: column; height: calc(100% - 96px); }
-  .chapters { border-right: 0; border-bottom: 1px solid var(--line); display: flex; overflow-x: auto; overflow-y: hidden; gap: 6px;
-    padding: 8px 10px; flex: none; scroll-snap-type: x proximity; }
+  .chapters { border-right: 0; border-bottom: 1px solid var(--line); flex: none; position: relative; padding: 6px 8px;
+    overflow: visible; }
   .chapters > .caps { display: none; }
-  .chapter-item { width: auto; min-width: 180px; max-width: 240px; flex: none; scroll-snap-align: start; }
+  .chapters:not(.open) > .chapter-item:not(.on) { display: none; }
+  .chapters:not(.open):not(:has(.on)) > .caps { display: block; cursor: pointer; padding: 12px 10px !important; }
+  .chapters:not(.open) > .chapter-item.on { padding-right: 40px; }
+  .chapters:not(.open) .chapter-item .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chapters:not(.open)::after { content: "▾"; position: absolute; right: 22px; top: 50%; transform: translateY(-50%);
+    color: var(--ink3); font-size: 16px; pointer-events: none; }
+  .chapters.open { max-height: 62vh; overflow-y: auto; }
+  .chapters.open > .caps { display: block; }
+  .chapters.open .chapter-item .small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; }
+  .chapter-item .grow { min-width: 0; }
   .chapter-main { flex: 1; }
   .chapter-head { padding: 14px 14px 10px; }
   .chapter-body { padding: 16px 14px 60px; gap: 16px; }
