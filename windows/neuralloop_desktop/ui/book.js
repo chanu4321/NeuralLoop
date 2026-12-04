@@ -5,6 +5,7 @@
 
 const STAGES = ["prime", "read", "recall", "map", "space"];
 const STAGE_ICONS = { prime: "🎧", read: "📖", recall: "💬", map: "🗺️", space: "🃏" };
+const STAGE_SHORT = { prime: "Listen", read: "Read", recall: "Recall", map: "Map", space: "Cards" };  // a phone's narrow tabs
 const ITEMS = { study: "The reading guide", graph: "The concept map", quiz: "The quiz", cards: "Flashcards", mindmap: "The mind map", audio: "The podcast", video: "The video" };
 
 const BookScreen = (() => {
@@ -66,7 +67,7 @@ const BookScreen = (() => {
     const mapBtn = btn(mapView ? "Chapters" : "🗺️ Book map", () => { mapView = !mapView; draw(); }, "small");
     mapBtn.title = "Your map of the book grows with every chapter you map";
     const extras = [mapBtn];
-    if (!data.preparing) extras.push(btn("Prepare more", async () => { await api().prepare_more(id); App.toast("Pip is preparing podcasts and videos for every chapter."); }, "small"));
+    if (!data.preparing && !NL.web) extras.push(btn("Prepare more", async () => { await api().prepare_more(id); App.toast("Pip is preparing podcasts and videos for every chapter."); }, "small"));
     extras.push(more);
     const top = App.topbar(book.title, () => App.go({ kind: "library" }), ...extras);
     const sidebar = el("nav", { class: "chapters", "aria-label": "Chapters" });
@@ -109,7 +110,7 @@ const BookScreen = (() => {
 
   async function moreMenu() {
     const problem = await api().problem(id);
-    const buttons = [{ label: "Show in folder", value: "folder" }, { label: "Remove book…", value: "remove", kind: "danger" }];
+    const buttons = [...(NL.web ? [] : [{ label: "Show in folder", value: "folder" }]), { label: "Remove book…", value: "remove", kind: "danger" }];
     if (problem) buttons.unshift({ label: "What happened with the last run?", value: "problem" });
     buttons.push({ label: "Close", value: "close", kind: "primary" });
     const answer = await App.dialog(data.book.title, "More for this book", buttons);
@@ -139,7 +140,8 @@ const BookScreen = (() => {
     for (const st of STAGES) {
       const done = s.steps[st];
       const b = el("button", { type: "button", role: "tab", "aria-selected": st === stage, class: "step" + (st === stage ? " on" : "") + (done ? " done" : ""),
-        "aria-label": done ? `${data.labels[st]}, done` : data.labels[st] }, el("span", { "aria-hidden": "true" }, done ? "✓" : STAGE_ICONS[st]), el("span", {}, data.labels[st]));
+        "aria-label": done ? `${data.labels[st]}, done` : data.labels[st] }, el("span", { "aria-hidden": "true" }, done ? "✓" : STAGE_ICONS[st]),
+        el("span", { class: "long" }, data.labels[st]), el("span", { class: "short", "aria-hidden": "true" }, STAGE_SHORT[st] || data.labels[st]));
       b.onclick = () => { stage = st; stopAll(); chapterView(main, c, true); };
       steps.append(b);
     }
@@ -193,8 +195,10 @@ const BookScreen = (() => {
     overlay.querySelector("button").focus();
   }
 
-  function stepProgress(fraction, text, detail) {
-    return el("div", { class: "progress-row" }, el("b", { class: "small" }, text), App.progressBar(Math.min(1, fraction)), el("span", { class: "tiny faint" }, detail));
+  function stepProgress(fraction, text, detail, short) {
+    // `short`: the same in a few words, for a phone's narrow screen (the web app shows it in place of `text`).
+    const title = short ? [el("span", { class: "long" }, text), el("span", { class: "short" }, short)] : [text];
+    return el("div", { class: "progress-row" }, el("b", { class: "small" }, ...title), App.progressBar(Math.min(1, fraction)), el("span", { class: "tiny faint" }, detail));
   }
 
   function notReady(what, item, c) {
@@ -244,8 +248,9 @@ const BookScreen = (() => {
       const share = (spans, len) => len > 0 ? Math.min(1, spans.reduce((t, [a, b]) => t + Math.max(0, Math.min(b, len) - Math.max(a, 0)), 0) / len) : 0;
       const heard = c.audio ? share(w.audio, lengths.audio) : null, seen = c.video ? share(w.video, lengths.video) : null;
       const parts = [heard != null ? `Heard ${Math.floor(heard * 100)}% of the podcast` : null, seen != null ? `watched ${Math.floor(seen * 100)}% of the video` : null].filter(Boolean).join(" · ");
+      const short = [heard != null ? `🎧 Podcast ${Math.floor(heard * 100)}%` : null, seen != null ? `🎬 Video ${Math.floor(seen * 100)}%` : null].filter(Boolean).join("   ");
       listened.replaceChildren(stepProgress(Math.max(heard || 0, seen || 0) / 0.85, parts.charAt(0).toUpperCase() + parts.slice(1),
-        "This step ticks itself off once you've heard or watched most of one (85%). Skipping ahead doesn't count."));
+        "This step ticks itself off once you've heard or watched most of one (85%). Skipping ahead doesn't count.", short));
     };
     body.append(listened, el("h3", {}, "Watch"));
     if (c.video) {
@@ -374,7 +379,9 @@ const BookScreen = (() => {
     if (plan.kind === "pdf") {
       const holder = el("div", { class: "reader pdf" });
       for (let i = 0; i < plan.pages; i++) {
-        const img = el("img", { class: "pdf-page", loading: "lazy", alt: `Page ${i + 1}`, src: `${NL.base}/page/${id}/${plan.file}/${i}.png` });
+        const img = el("img", { class: "pdf-page", loading: "lazy", alt: `Page ${i + 1}` });
+        // The phone's web app draws the PDF's pages itself (there's no PC beside it to draw them).
+        if (NL.drawPage) NL.drawPage(img, id, plan.file, i); else img.src = `${NL.base}/page/${id}/${plan.file}/${i}.png`;
         const wrap = el("div", { class: "page-wrap" }, img, pageMeter(`Page ${i + 1} of ${plan.pages}`));
         holder.append(wrap); pages.push(img);
       }

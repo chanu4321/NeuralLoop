@@ -1,0 +1,86 @@
+/* The phone's web app: the Windows app's styles (styles.css) fitted to a small screen. Only the web app loads
+   this file, so the PC's window never changes. */
+
+html, body { overscroll-behavior: none; background: var(--paper); }
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); box-sizing: border-box; }
+.pdf-page { width: 100%; height: auto; }
+
+@media (max-width: 760px) {
+  .page-inner { padding: 18px 14px 80px; gap: 22px; }
+  .hero { flex-direction: column; align-items: flex-start; gap: 14px; padding: 18px; border-radius: 22px; }
+  .hero .pip-slot, .hero > .pip { align-self: center; }
+  .hero h1 { font-size: 26px; }
+  .stats { width: 100%; flex-direction: row; }
+  .stats > * { flex: 1; min-width: 0; }
+  .shelf { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .topbar { padding: 10px 12px; gap: 6px; flex-wrap: wrap; }
+  .topbar .title { flex: 1 1 100%; order: 3; font-size: 15px; }
+
+  /* A book: the chapters fold into one row, the chapter you're in, with ▾. A tap opens the whole list (bridge.js
+     toggles .open); choosing a chapter folds it again. */
+  .book-page { display: flex; flex-direction: column; height: calc(100% - 96px); }
+  .chapters { border-right: 0; border-bottom: 1px solid var(--line); flex: none; position: relative; padding: 6px 8px;
+    overflow: visible; }
+  .chapters > .caps { display: none; }
+  .chapters:not(.open) > .chapter-item:not(.on) { display: none; }
+  .chapters:not(.open):not(:has(.on)) > .caps { display: block; cursor: pointer; padding: 12px 10px !important; }
+  .chapters:not(.open) > .chapter-item.on { padding-right: 40px; }
+  .chapters:not(.open) .chapter-item .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chapters:not(.open)::after { content: "▾"; position: absolute; right: 22px; top: 50%; transform: translateY(-50%);
+    color: var(--ink3); font-size: 16px; pointer-events: none; }
+  .chapters.open { max-height: 62vh; overflow-y: auto; }
+  .chapters.open > .caps { display: block; }
+  .chapters.open .chapter-item .small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; }
+  .chapter-item .grow { min-width: 0; }
+  .chapter-main { flex: 1; }
+  .chapter-head { padding: 14px 14px 10px; }
+  .chapter-body { padding: 16px 14px 60px; gap: 16px; }
+  .reader { font-size: 16px; }
+  /* The five steps as one row of equal tabs: icon over a short name. */
+  .chapter-head h1 { font-size: 22px !important; line-height: 1.15; }
+  .steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
+  .step { flex-direction: column; justify-content: center; gap: 3px; padding: 7px 2px 6px; border-radius: 12px; min-width: 0;
+    font-size: 11.5px; line-height: 1.1; }
+  .step > span:first-child { font-size: 18px; line-height: 1; }
+  .step .long { display: none; }
+  .step .short { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  /* A step's progress: one short line and a thin bar; the rule beneath it, small (and gone while it follows you). */
+  .progress-row { padding: 9px 12px; gap: 5px; border-radius: 12px; }
+  .progress-row > b { font-size: 13px; line-height: 1.3; }
+  .progress-row .long { display: none; }
+  .progress-row .short { display: inline; white-space: pre; }
+  .progress-row .bar { height: 4px; }
+  .progress-row > .tiny { font-size: 11.5px; line-height: 1.35; }
+  .sticky-progress .progress-row > .tiny { display: none; }
+  .graph-wrap, .choices { grid-template-columns: 1fr; }
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+
+  /* Settings: one page here, so no list of pages beside it. */
+  .settings { display: block; height: calc(100% - 55px); overflow-y: auto; }
+  .settings nav { display: none; }
+  .settings .content { padding: 16px 14px 60px; overflow: visible; }
+
+  #dialog .card { max-width: calc(100vw - 32px) !important; }
+}
+
+@media (max-width: 760px) {
+  .hero .row { flex-wrap: wrap; }
+  .hero button.big { white-space: nowrap; }
+  .stats > * { padding: 8px; }
+}
+
+/* Nothing may push the page sideways (Android's larger text makes the screen narrower still): long rows wrap,
+   and the shelf's "pick up where you left off" card stacks. */
+@media (max-width: 760px) {
+  #app, .page, .chapter-main, .settings { overflow-x: hidden; }
+  video, img, canvas, svg, iframe { max-width: 100%; }
+  .player { flex-wrap: wrap; row-gap: 8px; max-width: 100%; box-sizing: border-box; }
+  .player input[type=range] { flex: 1 1 100px; min-width: 0; }
+  .player select { margin-left: auto; }
+  .resume { flex-direction: column; align-items: stretch; gap: 14px; }
+  .resume .cover { width: 100%; height: 96px; }
+  .resume > * { min-width: 0; }
+  .card, .row > * { min-width: 0; }
+}

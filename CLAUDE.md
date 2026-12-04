@@ -14,13 +14,14 @@ OpenRouter, local Ollama, LM Studio or any OpenAI-compatible server, opencode, H
 **Listen & watch → Read → Recall → Map → Remember**. Chapters unlock one at a time; the book map grows as chapters are mapped.
 Pip, a cute red panda, lives in the menu bar and nudges gently (never guilt).
 
-Three parts, one repo:
+Four parts, one repo:
 
 | Part | Language | Path | Runs as |
 |---|---|---|---|
 | Book pipeline | Python 3.10+ | `pipeline` | `python pipeline/nl_book.py BOOK …` (the app runs it from its bundled runtime) |
 | Mac app | Swift 6 core + SwiftUI | `apple` | `NeuralLoop.app` (`make mac` to build and open, `make package` for the DMG) |
 | Windows app | Python core + pywebview (HTML/JS window) | `windows` | `NeuralLoop.exe` + `nl-book.exe` (`python windows/build.py` on Windows, `make windows-dev` for the window in a browser) |
+| Web app (phone) | the Windows app's Python core and screens, in the browser (Pyodide) | `web` | a static site in `dist/web` (`make web`; `make web-dev` with `scripts/fake_drive.py`) |
 
 ## Golden rules
 
@@ -61,6 +62,7 @@ make runtime    # just the self-contained runtime (build/runtime)
 make pip        # regenerate Pip's artwork
 make windows    # on Windows: dist/NeuralLoop-<version>-Setup.exe and a zip (windows/build.py)
 make windows-dev  # the Windows app's window in a browser, on any OS
+make web          # the phone's web app, a static site in dist/web (make web-dev: on 127.0.0.1:8770 with the dev Drive)
 python pipeline/nl_book.py --dry-run --out /tmp/demo   # whole pipeline offline with a practice model and voices
 ```
 

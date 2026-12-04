@@ -133,6 +133,18 @@ For now, the iPad app is built from this repo with Xcode (free Apple ID is fine)
 </details>
 
 <details>
+<summary><b>Phone</b> (Android, iPhone, or any iPad: the web app)</summary>
+
+<br>
+
+Open NeuralLoop's web app in your phone's browser and **Add to Home Screen**. Sign in with the Google account your Mac
+or PC syncs with (Settings → Sync on Windows), and your shelf appears: study any chapter, offline once it's open.
+Books you add on the phone go to your Mac or PC to be prepared. It's the Windows app's own screens and Python, run in
+the browser by Pyodide; `python web/build.py` builds it as a static site (`docs/DEVELOPMENT.md`).
+
+</details>
+
+<details>
 <summary><b>Build from source</b></summary>
 
 <br>

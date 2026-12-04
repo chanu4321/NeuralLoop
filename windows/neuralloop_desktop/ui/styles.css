@@ -138,6 +138,7 @@ input[type=range] { accent-color: var(--accent); }
 .steps { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .step { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; display: flex; gap: 6px; align-items: center;
   font-family: var(--display); font-weight: 500; font-size: 14px; color: var(--ink2); cursor: pointer; }
+.step .short, .progress-row .short { display: none; }
 .step.done { color: var(--mint); } .step.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .chapter-body { padding: 28px; max-width: 880px; margin: 0 auto; box-sizing: content-box; display: flex; flex-direction: column; gap: 20px; }
 .empty-state { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 40px; }

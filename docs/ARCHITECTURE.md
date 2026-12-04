@@ -30,6 +30,8 @@ Three pieces, one repo:
 | **Book pipeline** | Python 3.10+ | `pipeline/` | Turns a PDF/EPUB into per-chapter study material and writes a book folder |
 | **App core** | Swift 6 (no UI) | `apple/Sources/NeuralLoopCore` | Every rule the apps follow: spaced repetition, loops, progress merging, sync planning, Pip's animation maths. Fully unit-tested |
 | **Apps** | SwiftUI | `apple/App` | The Mac app and the iPad app: screens and services (running the pipeline, Google sign-in, sync, media) |
+| **Windows app** | Python + HTML/JS | `windows/` | The same rules in Python (`neuralloop_desktop/core`), the same screens in a web window; prepares books and syncs like the Mac |
+| **Web app** | Python in the browser (Pyodide) | `web/` | The Windows app's screens and core on a phone (Android, iPhone, any iPad): studies what a Mac or PC synced, offline after the first visit |
 
 The pipeline never talks to the apps directly. The contract between them is **files**: the pipeline writes a book
 folder (`book.json`, chapters, media), and the apps read it. That's why the iPad can show books the Mac made: sync
@@ -67,6 +69,7 @@ NeuralLoop/
 ├── pipeline/                 the Python book pipeline
 ├── apple/                    the Swift core, the Mac app, the iPad app
 ├── windows/                  the Windows app: the same rules in Python, a web window, Pip in the tray
+├── web/                      the phone's web app: the Windows app's screens and Python core, run by Pyodide
 ├── scripts/                  building the runtime, packaging the DMG, dev tools
 ├── design/                   Pip's artwork, the app icons, the DMG window (all generated from code)
 ├── docs/                     specs, development guide, this document
@@ -199,6 +202,22 @@ and runs the same pipeline, so it is the Mac app's behaviour in Python rather th
 
 Its voices are Kokoro, since Rumik needs Apple silicon.
 
+### `web/` — the phone's web app
+
+A static site (`python web/build.py` → `dist/web`) that runs the Windows app's own Python in the browser with
+[Pyodide](https://pyodide.org): the core's rules, the library, an open book, and the sync engine, unchanged. So a phone
+needs no third copy of the rules, and no Mac to install from.
+
+- **`bridge.js`** stands where pywebview stands on Windows: it starts Pyodide, mounts the library at `/nl` in IndexedDB,
+  signs in to Google (Google Identity Services' token, for `drive.appdata`), draws PDF pages with pdf.js, and hands the
+  screens `window.pywebview.api`.
+- **`webapi.py`** is the Windows app's `Api` for a device that studies (the iPad's role): books come down from the Drive,
+  media when a chapter opens; a book added here goes to the inbox; recall is checked by word matching.
+- **`sw.js`** keeps the app, Pyodide, and pdf.js for offline use, and serves a book's files straight from IndexedDB with
+  byte ranges (so podcasts and videos can seek).
+- **`phone.css`** fits the Windows app's screens to a phone; `serve.py` serves a build and the development Drive.
+- **`tests/`** run `webapi.py` in Pyodide under Node, syncing with a PC through `scripts/fake_drive.py` (CI's `web` job).
+
 ### `scripts/`
 
 | Script | What it's for |
@@ -240,8 +259,13 @@ books/<id>/
 In your Google Drive (hidden app folder, only NeuralLoop can see it): `books/<id>/…` (everything above except private
 files: logs, locks, state, your source copy, other devices' downloads), `books/<id>/progress/<device>.json`, `inbox/`.
 
-On Windows: the same layout in `%LOCALAPPDATA%\NeuralLoop\` (an older build's `%APPDATA%\NeuralLoop` moves there once) plus `voices/kokoro/` and `sync-device.json` (this PC's sync id)
-(the Kokoro voice files) and `webview/` (the window's own browser storage). API keys: Windows Credential Manager.
+On Windows: the same layout in `%LOCALAPPDATA%\NeuralLoop\` (an older build's `%APPDATA%\NeuralLoop` moves there once),
+plus `voices/kokoro/` (the Kokoro voice files), `webview/` (the window's own browser storage), and `sync-device.json`
+(this PC's sync id). API keys and the sync account's Google tokens: Windows Credential Manager.
+
+On a phone (the web app): the same layout under `/nl` in the browser's storage (IndexedDB, for that site only), with
+only what sync brought down (media for the chapters opened), `inbox/` for books added there, and `wanted-media.json`.
+Google's sign-in token stays in that browser and lasts an hour.
 
 API keys: the macOS Keychain. Google Drive tokens: the Keychain (this device only). NotebookLM's session: managed by
 notebooklm-py in `~/.notebooklm`.
@@ -253,9 +277,15 @@ notebooklm-py in `~/.notebooklm`.
   Each device uploads only `progress/<its id>.json`. So two devices never fight over a file.
 - **Merging, not overwriting.** A device shows its own progress merged with every other device's: the latest review
   of a card wins, a step done anywhere counts, study time adds up across devices (each file holds only its own time).
-- **Books added on the iPad** go to `inbox/` in the Drive; the Mac downloads them, prepares them like a dropped book,
-  and removes them from the inbox; the iPad then tidies its copy.
-- **Media on demand.** Opening a chapter on the iPad asks for its podcast, video, and pages (and the next chapter's).
+- **Books added on the iPad** (or the phone's web app) go to `inbox/` in the Drive; the Mac or PC downloads them,
+  prepares them like a dropped book, and removes them from the inbox; the device that sent them then tidies its copy.
+- **Media on demand.** Opening a chapter on the iPad or a phone asks for its podcast, video, and pages (and the next
+  chapter's).
+- **One library, one Google account.** Every device signs in to the account whose Drive holds the library. On Windows
+  that's chosen in Settings → Sync, apart from NotebookLM's account (whose Drive may be full). Each device keeps its
+  records per account, so signing in to another account and back is safe.
+- **One preparer per library.** Books from the inbox go to whichever Mac or PC syncs first; two preparers on one account
+  could both take the same inbox book (a claim isn't built yet).
 - **When.** Every two minutes while signed in, a few seconds after you study, and when a chapter opens.
 - **Tested** against an in-memory Drive (every flow) and a stubbed network (every REST call), and end to end with the
   real apps through `scripts/fake_drive.py`. Real Google needs your one-time OAuth client ID (`docs/DEVELOPMENT.md`).

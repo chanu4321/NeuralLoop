@@ -90,7 +90,9 @@ Keychain. On the Mac, the first sign-in continues into NotebookLM's browser sign
 | Mac | `NeuralLoop.dmg` from our website. First open: System Settings → Privacy & Security → **Open Anyway**, once (people are fine with this) | Nothing paid. The app is ad-hoc signed (`codesign -s -`), which Apple silicon requires to run |
 | Your own iPad | Installed from Xcode on your Mac | Free Apple ID: re-install every 7 days. The paid developer account ($99/year) makes it last a year |
 | Other people's iPads | Only once there's traction: the paid developer account, then the Ad Hoc install link on our website (up to 100 registered iPads), or the App Store (can be unlisted) | The paid developer account (Ad Hoc is part of it). iPadOS has no "Open Anyway"; web downloads are only allowed in the EU, Brazil, and Japan, for eligible developers |
-| Windows, Linux (later) | Downloads from our website | — |
+| Windows | Downloads from our website (Settings → Sync: the library's Google account, which can differ from NotebookLM's) | — |
+| Phones and tablets of any kind | The web app (`web/`), from our website: Add to Home Screen | Nothing paid. Studies only; a Mac or PC prepares |
+| Linux (later) | Downloads from our website | — |
 
 Mac packaging (`scripts/package-mac.sh`):
 
